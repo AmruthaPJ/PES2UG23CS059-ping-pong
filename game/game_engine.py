@@ -1,55 +1,101 @@
 import pygame
-from .paddle import Paddle
 from .ball import Ball
-
-# Game Engine
-
-WHITE = (255, 255, 255)
+from .paddle import Paddle
 
 class GameEngine:
-    def __init__(self, width, height):
-        self.width = width
-        self.height = height
-        self.paddle_width = 10
-        self.paddle_height = 100
+    def __init__(self):
+        pygame.init()
+        self.screen_width = 1280
+        self.screen_height = 800
+        self.screen = pygame.display.set_mode((self.screen_width, self.screen_height))
+        pygame.display.set_caption('Ping Pong')
 
-        self.player = Paddle(10, height // 2 - 50, self.paddle_width, self.paddle_height)
-        self.ai = Paddle(width - 20, height // 2 - 50, self.paddle_width, self.paddle_height)
-        self.ball = Ball(width // 2, height // 2, 7, 7, width, height)
+        # Game Objects
+        self.ball = Ball(self.screen_width, self.screen_height)
+        self.player = Paddle(self.screen_width - 20, self.screen_height / 2, self.screen_height)
+        self.opponent = Paddle(10, self.screen_height / 2, self.screen_height)
 
+        # Colors and Font
+        self.bg_color = pygame.Color('grey12')
+        self.light_grey = (200, 200, 200)
+        self.game_font = pygame.font.Font("freesansbold.ttf", 32)
+        
+        # Score
         self.player_score = 0
-        self.ai_score = 0
-        self.font = pygame.font.SysFont("Arial", 30)
+        self.opponent_score = 0
+        
+        self.clock = pygame.time.Clock()
 
-    def handle_input(self):
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_w]:
-            self.player.move(-10, self.height)
-        if keys[pygame.K_s]:
-            self.player.move(10, self.height)
+    def handle_events(self):
+        """Processes all user input and system events."""
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                return False # Signal to exit the game
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_UP:
+                    self.player.speed -= 7
+                if event.key == pygame.K_DOWN:
+                    self.player.speed += 7
+            if event.type == pygame.KEYUP:
+                if event.key == pygame.K_UP:
+                    self.player.speed += 7
+                if event.key == pygame.K_DOWN:
+                    self.player.speed -= 7
+        return True # Signal to continue the game
 
-    def update(self):
+    def update_game_state(self):
+        """Updates the position of all game elements and checks for collisions."""
         self.ball.move()
-        self.ball.check_collision(self.player, self.ai)
+        self.player.move()
+        self.opponent.move_ai(self.ball.rect)
+        self.check_collisions()
 
-        if self.ball.x <= 0:
-            self.ai_score += 1
-            self.ball.reset()
-        elif self.ball.x >= self.width:
+    def check_collisions(self):
+        """Handles paddle collisions and scoring."""
+        # Paddle Collisions (with tunneling fix)
+        if self.ball.rect.colliderect(self.player.rect):
+            self.ball.speed_x *= -1
+            self.ball.rect.right = self.player.rect.left
+        
+        if self.ball.rect.colliderect(self.opponent.rect):
+            self.ball.speed_x *= -1
+            self.ball.rect.left = self.opponent.rect.right
+
+        # Scoring
+        if self.ball.rect.left <= 0:
             self.player_score += 1
             self.ball.reset()
 
-        self.ai.auto_track(self.ball, self.height)
+        if self.ball.rect.right >= self.screen_width:
+            self.opponent_score += 1
+            self.ball.reset()
 
-    def render(self, screen):
-        # Draw paddles and ball
-        pygame.draw.rect(screen, WHITE, self.player.rect())
-        pygame.draw.rect(screen, WHITE, self.ai.rect())
-        pygame.draw.ellipse(screen, WHITE, self.ball.rect())
-        pygame.draw.aaline(screen, WHITE, (self.width//2, 0), (self.width//2, self.height))
+    def draw_elements(self):
+        """Draws all game elements to the screen."""
+        self.screen.fill(self.bg_color)
+        self.ball.draw(self.screen)
+        self.player.draw(self.screen)
+        self.opponent.draw(self.screen)
 
-        # Draw score
-        player_text = self.font.render(str(self.player_score), True, WHITE)
-        ai_text = self.font.render(str(self.ai_score), True, WHITE)
-        screen.blit(player_text, (self.width//4, 20))
-        screen.blit(ai_text, (self.width * 3//4, 20))
+        # Draw midline
+        pygame.draw.aaline(self.screen, self.light_grey, (self.screen_width / 2, 0), (self.screen_width / 2, self.screen_height))
+
+        # Draw scores
+        player_text = self.game_font.render(f"{self.player_score}", False, self.light_grey)
+        self.screen.blit(player_text, (660, 470))
+
+        opponent_text = self.game_font.render(f"{self.opponent_score}", False, self.light_grey)
+        self.screen.blit(opponent_text, (600, 470))
+
+        pygame.display.flip()
+
+    def run(self):
+        """The main loop of the game."""
+        running = True
+        while running:
+            running = self.handle_events()
+            self.update_game_state()
+            self.draw_elements()
+            self.clock.tick(60)
+        
+        pygame.quit()
