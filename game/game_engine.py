@@ -1,4 +1,5 @@
 import pygame
+import sys # Import sys to use sys.exit()
 from .ball import Ball
 from .paddle import Paddle
 
@@ -20,6 +21,13 @@ class GameEngine:
         self.light_grey = (200, 200, 200)
         self.game_font = pygame.font.Font("freesansbold.ttf", 32)
         
+        # --- NEW: Font for Game Over message ---
+        self.game_over_font = pygame.font.Font("freesansbold.ttf", 74)
+        
+        # --- NEW: Game State Variables ---
+        self.game_over = False
+        self.winner_text = ""
+        
         # Score
         self.player_score = 0
         self.opponent_score = 0
@@ -31,16 +39,19 @@ class GameEngine:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 return False # Signal to exit the game
-            if event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_UP:
-                    self.player.speed -= 7
-                if event.key == pygame.K_DOWN:
-                    self.player.speed += 7
-            if event.type == pygame.KEYUP:
-                if event.key == pygame.K_UP:
-                    self.player.speed += 7
-                if event.key == pygame.K_DOWN:
-                    self.player.speed -= 7
+            
+            # Only handle player input if the game is not over
+            if not self.game_over:
+                if event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_UP:
+                        self.player.speed -= 7
+                    if event.key == pygame.K_DOWN:
+                        self.player.speed += 7
+                if event.type == pygame.KEYUP:
+                    if event.key == pygame.K_UP:
+                        self.player.speed += 7
+                    if event.key == pygame.K_DOWN:
+                        self.player.speed -= 7
         return True # Signal to continue the game
 
     def update_game_state(self):
@@ -52,7 +63,7 @@ class GameEngine:
 
     def check_collisions(self):
         """Handles paddle collisions and scoring."""
-        # Paddle Collisions (with tunneling fix)
+        # Paddle Collisions
         if self.ball.rect.colliderect(self.player.rect):
             self.ball.speed_x *= -1
             self.ball.rect.right = self.player.rect.left
@@ -69,6 +80,15 @@ class GameEngine:
         if self.ball.rect.right >= self.screen_width:
             self.opponent_score += 1
             self.ball.reset()
+            
+        # --- NEW: Check for Game Over condition ---
+        if self.player_score >= 5:
+            self.game_over = True
+            self.winner_text = "Player Wins!"
+        
+        if self.opponent_score >= 5:
+            self.game_over = True
+            self.winner_text = "AI Wins!"
 
     def draw_elements(self):
         """Draws all game elements to the screen."""
@@ -76,16 +96,22 @@ class GameEngine:
         self.ball.draw(self.screen)
         self.player.draw(self.screen)
         self.opponent.draw(self.screen)
-
-        # Draw midline
         pygame.draw.aaline(self.screen, self.light_grey, (self.screen_width / 2, 0), (self.screen_width / 2, self.screen_height))
-
+        
         # Draw scores
         player_text = self.game_font.render(f"{self.player_score}", False, self.light_grey)
         self.screen.blit(player_text, (660, 470))
-
         opponent_text = self.game_font.render(f"{self.opponent_score}", False, self.light_grey)
         self.screen.blit(opponent_text, (600, 470))
+        
+        # --- NEW: Draw Game Over message if game is over ---
+        if self.game_over:
+            # Create the text surface
+            end_text_surface = self.game_over_font.render(self.winner_text, True, self.light_grey)
+            # Get the rectangle of the text surface
+            end_text_rect = end_text_surface.get_rect(center=(self.screen_width / 2, self.screen_height / 2))
+            # Draw it on the screen
+            self.screen.blit(end_text_surface, end_text_rect)
 
         pygame.display.flip()
 
@@ -94,8 +120,16 @@ class GameEngine:
         running = True
         while running:
             running = self.handle_events()
-            self.update_game_state()
+            
+            # --- UPDATED: Only update the game state if the game is not over ---
+            if not self.game_over:
+                self.update_game_state()
+            
             self.draw_elements()
             self.clock.tick(60)
         
+        # --- NEW: Add a delay before quitting ---
+        pygame.time.delay(1000) # Wait 1 second (1000 milliseconds)
+        
         pygame.quit()
+        sys.exit() # Cleanly exit the program
