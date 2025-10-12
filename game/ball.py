@@ -13,13 +13,16 @@ class Ball:
         self.color = (200, 200, 200)
 
     def move(self):
-        """Moves the ball and handles wall collisions."""
+        """Moves the ball and returns the type of bounce if one occurs."""
         self.rect.x += self.speed_x
         self.rect.y += self.speed_y
 
-        # Bounce off top/bottom walls
+        # --- UPDATED: Signal a wall bounce ---
         if self.rect.top <= 0 or self.rect.bottom >= self.screen_height:
             self.speed_y *= -1
+            return 'wall_bounce' # Return an event signal
+        
+        return None # Return nothing if no bounce occurs
 
     def reset(self):
         """Resets the ball to the center with a random direction."""
